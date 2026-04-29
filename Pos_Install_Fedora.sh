@@ -12,7 +12,7 @@
 ## LICENSE:
 ###		  GPLv3. <https://github.com/ciro-mota/my-pos-install/blob/main/LICENSE>
 ## CHANGELOG:
-### 		Last Edition 07/11/2025. <https://github.com/ciro-mota/my-pos-install/commits/main>
+### 		Last Edition 29/04/2026. <https://github.com/ciro-mota/my-pos-install/commits/main>
 
 # ------------------------------------------------------------------------------------------------------------- #
 # ------------------------------------------ VARIABLES AND REQUIREMENTS --------------------------------------- #
@@ -56,34 +56,36 @@ apps_install=(adw-gtk3-theme
 	android-tools 
 	ansible 
 	ansible-lint 
+	argon2 
 	awscli 
 	bat 
 	btop 
 	cabextract 
 	chromium 
-	containerd.io 
+	containerd 
 	codium 
 	cowsay 
+	distrobox 
+	docker-buildkit 
 	docker-compose 
 	duf 
 	fastfetch 
 	ffmpegthumbnailer 
 	file-roller 
-	flameshot 
 	fortune-mod 
-	fragments 
 	gedit 
 	gimp 
-	gnome-shell-extension-appindicator 
 	gnome-tweaks 
 	google-noto-emoji-fonts 
 	goverlay 
 	grepcidr 
 	hadolint 
 	heroic-games-launcher-bin 
+	hplip 
+	hp-scan 
 	hugo 
-	ksnip 
-	kopia 
+	kitty 
+	libwebp 
 	lolcat 
 	lpf 
 	lpf-cleartype-fonts 
@@ -95,14 +97,15 @@ apps_install=(adw-gtk3-theme
 	micro 
 	mozilla-openh264 
 	opentofu 
+	p7zip 
 	pre-commit 
 	qemu-system-x86 
+	transmission 
 	ulauncher 
 	unrar-free 
 	vim-enhanced 
-	vlc 
-	vlc-plugins-freeworld 
 	xorg-x11-font-utils 
+	xsane 
 	zsh)
 
 flatpak_install=(be.alexandervanhee.gradia 
@@ -111,30 +114,33 @@ flatpak_install=(be.alexandervanhee.gradia
 	com.mattjakeman.ExtensionManager 
 	com.valvesoftware.Steam 
 	io.github.celluloid_player.Celluloid 
-	md.obsidian.Obsidian 
+	org.gtk.Gtk3theme.adw-gtk3-dark 
 	org.libreoffice.LibreOffice 
 	org.onlyoffice.desktopeditors 
 	org.remmina.Remmina 
-	org.telegram.desktop)
+	org.telegram.desktop 
+	org.videolan.VLC)
 
-code_extensions=(anchoreinc.grype-vscode 
-	eamodio.gitlens 
-	emmanuelbeziat.vscode-great-icons 
-	exiasr.hadolint 
-	foxundermoon.shell-format 
-	github.copilot 
-	hashicorp.terraform 
-	iamhyc.overleaf-workshop 
-	ms-python.black-formatter 
-	ms-python.python 
-	ritwickdey.liveserver 
-	streetsidesoftware.code-spell-checker 
-	streetsidesoftware.code-spell-checker-portuguese-brazilian 
-	timonwong.shellcheck 
-	upstash.context7-mcp 
-	yzhang.markdown-all-in-one 
-	zhuangtongfa.material-theme 
-	zokugun.cron-tasks)
+code_extensions=(alankyshum.vscode-mcp-autostarter
+	anchoreinc.grype-vscode
+	eamodio.gitlens
+	emmanuelbeziat.vscode-great-icons
+	exiasr.hadolint
+	foxundermoon.shell-format
+	github.copilot-chat
+	hashicorp.terraform
+	iamhyc.overleaf-workshop
+	ms-python.black-formatter
+	ms-python.python
+	ritwickdey.liveserver
+	streetsidesoftware.code-spell-checker
+	streetsidesoftware.code-spell-checker-portuguese-brazilian
+	timonwong.shellcheck
+	upstash.context7-mcp
+	yzhang.markdown-all-in-one
+	zhuangtongfa.material-theme
+	zokugun.cron-tasks
+	zokugun.sync-settings)
 
 directory_downloads="$HOME/Downloads/apps"
 
@@ -142,7 +148,7 @@ directory_downloads="$HOME/Downloads/apps"
 # ---------------------------------------------------- TEST --------------------------------------------------- #
 ### Check if the distribution is correct.
 
-if [[ $(awk '{print $3}' /etc/fedora-release) =~ ^(42|43)$ ]]
+if [[ $(awk '{print $3}' /etc/fedora-release) =~ ^(44|43)$ ]]
 then
 	echo ""
 	echo -e "\e[32;1mCorrect distro. Continuing with the script...\e[m"
@@ -182,18 +188,6 @@ printf "[gitlab.com_paulcarroty_vscodium_repo]\nname=download.vscodium.com\nbase
 
 sudo dnf copr enable atim/heroic-games-launcher -y
 
-### Kopia Backup
-
-sudo rpm --import https://kopia.io/signing-key
-sudo tee /etc/yum.repos.d/kopia.repo << 'EOF'
-[Kopia]
-name=Kopia
-baseurl=http://packages.kopia.io/rpm/stable/\$basearch/
-gpgcheck=1
-enabled=1
-gpgkey=https://kopia.io/signing-key
-EOF
-
 ### Flathub
 
 flatpak remote-add --if-not-exists flathub "$url_flathub"
@@ -215,16 +209,12 @@ done
 
 ### Enabling multimedia support:
 
-sudo dnf install gstreamer1-plugins-{bad-\*,good-\*,base} gstreamer1-plugin-openh264 gstreamer1-libav \
---exclude=gstreamer1-plugins-bad-free-devel -y
-sudo dnf install lame\* --exclude=lame-devel -y
-sudo dnf group upgrade --with-optional Multimedia -y
+sudo dnf update @multimedia --setopt="install_weak_deps=False" --exclude=PackageKit-gstreamer-plugin -y 
 sudo dnf swap ffmpeg-free ffmpeg --allowerasing -y
 
 # Install Mesa AMD components from rpmfusion.
 
-sudo dnf swap mesa-va-drivers mesa-va-drivers-freeworld -y
-sudo dnf swap mesa-vdpau-drivers mesa-vdpau-drivers-freeworld -y
+sudo dnf install mesa-va-drivers-freeworld -y
 
 ### Installing QEMU/Virt-Manager
 
@@ -411,17 +401,6 @@ sudo dnf config-manager --set-disabled copr:copr.fedorainfracloud.org:phracek:Py
 
 sudo hostnamectl set-hostname "tardis"
 
-### Fix for Flameshot.
-### github.com/flatpak/xdg-desktop-portal/issues/1070/#issuecomment-1762884545
-
-sudo tee /usr/local/bin/flameshot-gui-workaround <<'EOF'
-#!/bin/bash
-
-env QT_QPA_PLATFORM=wayland flameshot gui
-EOF
-
-sudo chmod a+x /usr/local/bin/flameshot-gui-workaround
-
 ### Apply my service and timer for backups.
 ### wiki.archlinux.org/title/systemd/Timers
 
@@ -449,7 +428,7 @@ Restart=on-failure
 [Install]
 WantedBy=default.target
 EOF
-	
+
 systemctl  enable --user mybackup.timer
 systemctl  enable --user mybackup.service
 
@@ -555,7 +534,7 @@ sudo flatpak override --filesystem="xdg-data/themes:ro"
 sudo flatpak override --filesystem="xdg-data/icons:ro"
 gsettings set org.gnome.desktop.default-applications.terminal exec terminator
 gsettings set org.gnome.desktop.wm.preferences button-layout 'appmenu:minimize,maximize,close'
-gsettings set org.gnome.shell favorite-apps "['org.gnome.Nautilus.desktop', 'firefox.desktop', 'chromium.desktop', 'codium.desktop', 'md.obsidian.Obsidian']"
+gsettings set org.gnome.shell favorite-apps "['org.gnome.Nautilus.desktop', 'firefox.desktop', 'chromium.desktop', 'codium.desktop']"
 gsettings set org.gnome.desktop.interface font-name 'Ubuntu 11'
 gsettings set org.gnome.desktop.interface monospace-font-name 'Ubuntu Mono 13'
 gsettings set org.gnome.SessionManager logout-prompt false

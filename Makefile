@@ -10,7 +10,7 @@
 ## LICENSE:
 ###		  GPLv3. <https://github.com/ciro-mota/my-pos-install/blob/main/LICENSE>
 ## CHANGELOG:
-### 		Last Edition 07/11/2025. <https://github.com/ciro-mota/my-pos-install/commits/main>
+### 		Last Edition 29/04/2026. <https://github.com/ciro-mota/my-pos-install/commits/main>
 
 # ------------------------------------------------------------------------------------------------------------- #
 # ------------------------------------------ VARIABLES AND REQUIREMENTS --------------------------------------- #
@@ -22,7 +22,7 @@ FEDORA_RELEASE = $(shell head /etc/fedora-release | sed 's/.* \([0-9]\+\) .*/\1/
 ### Dynamic repos and download links.
 url_flathub = https://flathub.org/repo/flathub.flatpakrepo
 url_fastfetch = https://github.com/ciro-mota/my-pos-install/raw/main/confs/fastfetch/config.jsonc
-url_kitty="https://github.com/ciro-mota/my-pos-install/raw/main/confs/kitty/kitty.conf"
+url_kitty= https://github.com/ciro-mota/my-pos-install/raw/main/confs/kitty/kitty.conf
 url_micro = https://github.com/ciro-mota/my-pos-install/raw/main/confs/micro/settings.json
 url_starship = https://github.com/ciro-mota/my-pos-install/raw/main/confs/starship/starship.toml
 url_vim = https://github.com/ciro-mota/my-pos-install/raw/main/confs/vim/.vimrc
@@ -56,6 +56,7 @@ apps = adw-gtk3-theme \
 	android-tools \
 	ansible \
 	ansible-lint \
+	argon2 \
 	awscli \
 	bat \
 	btop \
@@ -64,26 +65,27 @@ apps = adw-gtk3-theme \
 	containerd \
 	codium \
 	cowsay \
+	distrobox \
+	docker-buildkit \
 	docker-compose \
 	duf \
 	fastfetch \
 	ffmpegthumbnailer \
 	file-roller \
-	flameshot \
 	fortune-mod \
-	fragments \
 	gedit \
 	gimp \
-	gnome-shell-extension-appindicator \
 	gnome-tweaks \
 	google-noto-emoji-fonts \
 	goverlay \
 	grepcidr \
 	hadolint \
 	heroic-games-launcher-bin \
+	hplip \
+	hp-scan \
 	hugo \
-	ksnip \
-	kopia \
+	kitty \
+	libwebp \
 	lolcat \
 	lpf \
 	lpf-cleartype-fonts \
@@ -95,14 +97,15 @@ apps = adw-gtk3-theme \
 	micro \
 	mozilla-openh264 \
 	opentofu \
+	p7zip \
 	pre-commit \
 	qemu-system-x86 \
+	transmission \
 	ulauncher \
 	unrar-free \
 	vim-enhanced \
-	vlc \
-	vlc-plugins-freeworld \
 	xorg-x11-font-utils \
+	xsane \
 	zsh
 
 flatpaks = be.alexandervanhee.gradia \
@@ -111,18 +114,20 @@ flatpaks = be.alexandervanhee.gradia \
 	com.mattjakeman.ExtensionManager \
 	com.valvesoftware.Steam \
 	io.github.celluloid_player.Celluloid \
-	md.obsidian.Obsidian \
+	org.gtk.Gtk3theme.adw-gtk3-dark \
 	org.libreoffice.LibreOffice \
 	org.onlyoffice.desktopeditors \
 	org.remmina.Remmina \
-	org.telegram.desktop
+	org.telegram.desktop \
+	org.videolan.VLC
 
-code_extensions = anchoreinc.grype-vscode \
+code_extensions = alankyshum.vscode-mcp-autostarter \
+	anchoreinc.grype-vscode \
 	eamodio.gitlens \
 	emmanuelbeziat.vscode-great-icons \
 	exiasr.hadolint \
 	foxundermoon.shell-format \
-	github.copilot \
+	github.copilot-chat \
 	hashicorp.terraform \
 	iamhyc.overleaf-workshop \
 	ms-python.black-formatter \
@@ -134,7 +139,8 @@ code_extensions = anchoreinc.grype-vscode \
 	upstash.context7-mcp \
 	yzhang.markdown-all-in-one \
 	zhuangtongfa.material-theme \
-	zokugun.cron-tasks
+	zokugun.cron-tasks \
+	zokugun.sync-settings
 
 directory_downloads = $(HOME)/Downloads/apps
 
@@ -162,18 +168,6 @@ add-vscodium-repo:							# Adding VSCodium repo.
 add-heroic-repo:							# Adding Heroic Games repo.
 	@sudo dnf copr enable atim/heroic-games-launcher -y
 
-.ONESHELL:
-add-copia-repo:								# Adding Kopia backup repo.
-	@sudo rpm --import https://kopia.io/signing-key
-	@sudo tee /etc/yum.repos.d/kopia.repo << 'EOF'
-	[Kopia]
-	name=Kopia
-	baseurl=http://packages.kopia.io/rpm/stable/\$basearch/
-	gpgcheck=1
-	enabled=1
-	gpgkey=https://kopia.io/signing-key
-	EOF	
-
 add-flathub:								# Adding Flathub repo.
 	@flatpak remote-add --if-not-exists flathub $(url_flathub)
 
@@ -188,15 +182,11 @@ app-install:								# Install of apps list.
 	@sudo dnf install -y $(apps)
 
 add-multimedia:								# Enabling multimedia support and install.
-	@sudo dnf install gstreamer1-plugins-{bad-\*,good-\*,base} gstreamer1-plugin-openh264 gstreamer1-libav \
-	--exclude=gstreamer1-plugins-bad-free-devel -y
-	@sudo dnf install lame\* --exclude=lame-devel -y
-	@sudo dnf group upgrade --with-optional Multimedia -y
+	@sudo dnf update @multimedia --setopt="install_weak_deps=False" --exclude=PackageKit-gstreamer-plugin -y
 	@sudo dnf swap ffmpeg-free ffmpeg --allowerasing -y
 	
 install-amd-mesa:							# Install Mesa AMD components from rpmfusion.
-	@sudo dnf swap mesa-va-drivers mesa-va-drivers-freeworld -y
-	@sudo dnf swap mesa-vdpau-drivers mesa-vdpau-drivers-freeworld -y
+	@sudo dnf install mesa-va-drivers-freeworld -y
 
 install-qemu:								# Installing QEMU/Virt-Manager.
 	@sudo dnf install @virtualization -y
@@ -366,17 +356,6 @@ disable-repos:								# Disabling unnecessary repos.
 new-hostname:								# Set new Hostname.
 	@sudo hostnamectl set-hostname "tardis"
 
-## github.com/flatpak/xdg-desktop-portal/issues/1070/#issuecomment-1762884545
-.ONESHELL:
-apply-fix-flameshot:						# Fix for Flameshot.
-	@sudo tee /usr/local/bin/flameshot-gui-workaround <<'EOF'
-	#!/bin/bash
-
-	env QT_QPA_PLATFORM=wayland flameshot gui
-	EOF
-
-	@sudo chmod a+x /usr/local/bin/flameshot-gui-workaround
-
 ## wiki.archlinux.org/title/systemd/Timers
 .ONESHELL:
 apply-service-timer:						# Apply my service and timer for backups.
@@ -407,7 +386,7 @@ apply-service-timer:						# Apply my service and timer for backups.
 	
 	@systemctl  enable --user mybackup.timer
 	@systemctl  enable --user mybackup.service
-
+	
 .ONESHELL:
 apply-icon-theme-settings:					# Installation of icons, themes, font and basic settings.
 	@gsettings set org.gnome.desktop.interface gtk-theme 'adw-gtk3-dark' && gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark'
@@ -503,7 +482,7 @@ apply-icon-theme-settings:					# Installation of icons, themes, font and basic s
 	@sudo flatpak override --filesystem="xdg-data/icons:ro"
 	@gsettings set org.gnome.desktop.default-applications.terminal exec terminator
 	@gsettings set org.gnome.desktop.wm.preferences button-layout 'appmenu:minimize,maximize,close'
-	@gsettings set org.gnome.shell favorite-apps "['org.gnome.Nautilus.desktop', 'firefox.desktop', 'chromium-browser.desktop', 'codium.desktop', 'md.obsidian.Obsidian']"
+	@gsettings set org.gnome.shell favorite-apps "['org.gnome.Nautilus.desktop', 'firefox.desktop', 'chromium-browser.desktop', 'codium.desktop']"
 	@gsettings set org.gnome.desktop.interface font-name 'Ubuntu 11' 
 	@gsettings set org.gnome.desktop.interface monospace-font-name 'Ubuntu Mono 13'
 	@gsettings set org.gnome.SessionManager logout-prompt false
@@ -516,7 +495,7 @@ finish-clenaning:							# Finishing and cleaning.
 	@sudo systemctl daemon-reload
 
 apply-requirements:							# Apply requirements section in the system if the distro is correct.
-	@if [ $(FEDORA_RELEASE) = 42 ] || [ $(FEDORA_RELEASE) = 43 ]; then \
+	@if [ $(FEDORA_RELEASE) = 44 ] || [ $(FEDORA_RELEASE) = 43 ]; then \
 		echo ""; \
 		echo -e "\e[32;1mCorrect distro. Continuing with the script...\e[m"; \
 		echo ""; \
@@ -525,7 +504,6 @@ apply-requirements:							# Apply requirements section in the system if the dist
 		$(MAKE) add-rpm-fusion; \
 		$(MAKE) add-vscodium-repo; \
 		$(MAKE) add-heroic-repo; \
-		$(MAKE) add-copia-repo; \
 		$(MAKE) add-flathub; \
 		$(MAKE) update-repos; \
 	else \
@@ -534,7 +512,7 @@ apply-requirements:							# Apply requirements section in the system if the dist
 	fi
 	
 apply-execution:							# Apply execution section in the system if the distro is correct.
-	@if [ $(FEDORA_RELEASE) = 42 ] || [ $(FEDORA_RELEASE) = 43 ]; then \
+	@if [ $(FEDORA_RELEASE) = 44 ] || [ $(FEDORA_RELEASE) = 43 ]; then \
 		echo ""; \
 		echo -e "\e[32;1mCorrect distro. Continuing with the script...\e[m"; \
 		echo ""; \
@@ -552,7 +530,7 @@ apply-execution:							# Apply execution section in the system if the distro is 
 	fi
 	
 apply-post-install:							# Apply post-install section in the system if the distro is correct.
-	@if [ $(FEDORA_RELEASE) = 42 ] || [ $(FEDORA_RELEASE) = 43 ]; then \
+	@if [ $(FEDORA_RELEASE) = 44 ] || [ $(FEDORA_RELEASE) = 43 ]; then \
 		echo ""; \
 		echo -e "\e[32;1mCorrect distro. Continuing with the script...\e[m"; \
 		echo ""; \
@@ -565,7 +543,7 @@ apply-post-install:							# Apply post-install section in the system if the dist
 		$(MAKE) disable-services; \
 		$(MAKE) disable-repos; \
 		$(MAKE) new-hostname; \
-		$(MAKE) apply-fix-flameshot; \
+		$(MAKE) apply-service-timer \
 		$(MAKE) apply-icon-theme-settings; \
 		$(MAKE) finish-clenaning; \
 	else \
@@ -574,7 +552,7 @@ apply-post-install:							# Apply post-install section in the system if the dist
 	fi
 	
 apply-all:									# Apply all sections in the system if the distro is correct.
-	@if [ $(FEDORA_RELEASE) = 42 ] || [ $(FEDORA_RELEASE) = 43 ]; then \
+	@if [ $(FEDORA_RELEASE) = 44 ] || [ $(FEDORA_RELEASE) = 43 ]; then \
 		echo ""; \
 		echo -e "\e[32;1mCorrect distro. Continuing with the script...\e[m"; \
 		echo ""; \
@@ -583,7 +561,6 @@ apply-all:									# Apply all sections in the system if the distro is correct.
 		$(MAKE) add-rpm-fusion; \
 		$(MAKE) add-vscodium-repo; \
 		$(MAKE) add-heroic-repo; \
-		$(MAKE) add-copia-repo; \
 		$(MAKE) add-flathub; \
 		$(MAKE) update-repos; \
 		$(MAKE) app-install; \
@@ -603,7 +580,7 @@ apply-all:									# Apply all sections in the system if the distro is correct.
 		$(MAKE) disable-services; \
 		$(MAKE) disable-repos; \
 		$(MAKE) new-hostname; \
-		$(MAKE) apply-fix-flameshot; \
+		$(MAKE) apply-service-timer \
 		$(MAKE) apply-icon-theme-settings; \
 		$(MAKE) finish-clenaning; \
 	else \
