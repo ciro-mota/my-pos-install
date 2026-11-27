@@ -10,7 +10,7 @@
 ## LICENSE:
 ###		  GPLv3. <https://github.com/ciro-mota/my-pos-install/blob/main/LICENSE>
 ## CHANGELOG:
-### 		Last Edition 29/04/2026. <https://github.com/ciro-mota/my-pos-install/commits/main>
+### 		Last Edition 27/11/2026. <https://github.com/ciro-mota/my-pos-install/commits/main>
 
 # ------------------------------------------------------------------------------------------------------------- #
 # ------------------------------------------ VARIABLES AND REQUIREMENTS --------------------------------------- #
@@ -49,6 +49,8 @@ apps_remover = cheese \
 	totem \
 	rhythmbox \
 	virtualbox-guest-additions-* \
+	wine \
+	wine-core \
 	yelp
 
 apps = adw-gtk3-theme \
@@ -65,6 +67,7 @@ apps = adw-gtk3-theme \
 	containerd \
 	codium \
 	cowsay \
+	dbus-send \
 	distrobox \
 	docker-buildkit \
 	docker-compose \
@@ -85,14 +88,12 @@ apps = adw-gtk3-theme \
 	hp-scan \
 	hugo \
 	kitty \
+	lact \
 	libwebp \
 	lolcat \
-	lpf \
-	lpf-cleartype-fonts \
-	lpf-mscore-fonts \
-	lpf-mscore-tahoma-fonts \
 	lsd \
 	mangohud \
+	nautilus-open-any-terminal \
 	nautilus-python \
 	micro \
 	mozilla-openh264 \
@@ -109,15 +110,15 @@ apps = adw-gtk3-theme \
 	zsh
 
 flatpaks = be.alexandervanhee.gradia \
+	cc.arduino.IDE2	\
 	com.github.finefindus.eyedropper \
 	com.github.GradienceTeam.Gradience \
 	com.mattjakeman.ExtensionManager \
 	com.valvesoftware.Steam \
 	io.github.celluloid_player.Celluloid \
+	net.lutris.Lutris \
 	org.gtk.Gtk3theme.adw-gtk3-dark \
 	org.libreoffice.LibreOffice \
-	org.onlyoffice.desktopeditors \
-	org.remmina.Remmina \
 	org.telegram.desktop \
 	org.videolan.VLC
 
@@ -132,6 +133,8 @@ code_extensions = alankyshum.vscode-mcp-autostarter \
 	iamhyc.overleaf-workshop \
 	ms-python.black-formatter \
 	ms-python.python \
+	ms-vscode.cpptools \
+	ms-vscode.vscode-serial-monitor \
 	ritwickdey.liveserver \
 	streetsidesoftware.code-spell-checker \
 	streetsidesoftware.code-spell-checker-portuguese-brazilian \
@@ -146,7 +149,7 @@ directory_downloads = $(HOME)/Downloads/apps
 
 # ------------------------------------------------------------------------------------------------------------- #
 # ------------------------------------------ APPLYING REQUIREMENTS -------------------------------------------- #
-dnf-tweaks:									# Apply Tweaks to dnf.conf
+dnf-tweaks:								# Apply Tweaks to dnf.conf
 	@echo -e "color=always" | sudo tee -a /etc/dnf/dnf.conf
 	@echo -e "clean_requirements_on_remove=True" | sudo tee -a /etc/dnf/dnf.conf
 	@echo -e "defaultyes=True" | sudo tee -a /etc/dnf/dnf.conf
@@ -157,8 +160,9 @@ app-remover:								# Uninstalling unnecessary packages.
 add-rpm-fusion:								# Adding RPM Fusion.
 	@sudo dnf install https://download1.rpmfusion.org/free/fedora/rpmfusion-free-release-$(shell rpm -E %fedora).noarch.rpm \
 	https://download1.rpmfusion.org/nonfree/fedora/rpmfusion-nonfree-release-$(shell rpm -E %fedora).noarch.rpm -y
-	@sudo sed -i '/#baseurl/a baseurl=http://ftp-stud.hs-esslingen.de/pub/Mirrors/rpmfusion.org/free/fedora/updates/$releasever/$basearch/' rpmfusion*.repo
-	@sudo sed -i 's/^metalink/#&/' /etc/yum.repos.d/rpmfusion*.repo
+	
+add-nautilus-open-any-terminal:
+	@sudo dnf copr enable monkeygold/nautilus-open-any-terminal
 
 .ONESHELL:
 add-vscodium-repo:							# Adding VSCodium repo.
@@ -168,12 +172,17 @@ add-vscodium-repo:							# Adding VSCodium repo.
 add-heroic-repo:							# Adding Heroic Games repo.
 	@sudo dnf copr enable atim/heroic-games-launcher -y
 
+install-lact-repo:							# Install LACT AMD GPU Tool.
+	@sudo dnf copr enable ilyaz/LACT -y
+
 add-flathub:								# Adding Flathub repo.
 	@flatpak remote-add --if-not-exists flathub $(url_flathub)
 
 update-repos:								# Updating system after adding new repos.
 	@sudo dnf clean all
-	@sudo sed -i '/^baseurl/s/^/#/; /^metalink/s/^/#/; /^name=/a baseurl=http://ftp-stud.hs-esslingen.de/pub/Mirrors/rpmfusion.org/free/fedora/releases/$releasever/Everything/$basearch/os/' /etc/yum.repos.d/rpmfusion*.repo
+	@sudo dnf5 config-manager setopt fedora.metalink='https://mirrors.fedoraproject.org/metalink?repo=fedora-$releasever&arch=$basearch&country=us'
+	@sudo dnf5 config-manager setopt updates.metalink='https://mirrors.fedoraproject.org/metalink?repo=updates-released-f$releasever&arch=$basearch&country=us'
+	@sudo sed -r -i 's/^(metalink.*basearch)/\1\&country=US/' /usr/share/dnf5/repos.d/rpmfusion*
 	@sudo dnf upgrade --refresh -y
 
 # ------------------------------------------------------------------------------------------------------------- #
@@ -195,36 +204,104 @@ install-flatpaks:							# Install of Flatpak apps.
 	@sudo flatpak install flathub -y $(flatpaks)
 
 install-codium-ex:							# Configuration and Install of Codium extensions.
-	@tee -a "$HOME"/.config/VSCodium/product.json << 'EOF'
-	{
-	"extensionsGallery": {
-		"serviceUrl": "https://marketplace.visualstudio.com/_apis/public/gallery",
-		"itemUrl": "https://marketplace.visualstudio.com/items",
-		"cacheUrl": "https://vscode.blob.core.windows.net/gallery/index",
-		"controlUrl": ""
+	@if [ -d $(HOME)/.config/VSCodium/" ]; then \
+		tee -a $(HOME)/.config/VSCodium/product.json << 'EOF'
+		{
+		"extensionsGallery": {
+			"serviceUrl": "https://marketplace.visualstudio.com/_apis/public/gallery",
+			"itemUrl": "https://marketplace.visualstudio.com/items",
+			"cacheUrl": "https://vscode.blob.core.windows.net/gallery/index",
+			"controlUrl": ""
+			}
 		}
-	}
-	EOF
+		EOF
+	else \
+		mkdir -p $(HOME)/.config/VSCodium/
+		tee -a $(HOME)/.config/VSCodium/product.json << 'EOF'
+		{
+		"extensionsGallery": {
+			"serviceUrl": "https://marketplace.visualstudio.com/_apis/public/gallery",
+			"itemUrl": "https://marketplace.visualstudio.com/items",
+			"cacheUrl": "https://vscode.blob.core.windows.net/gallery/index",
+			"controlUrl": ""
+			}
+		}
+		EOF
+	fi
 	
 	@for code_ext in $(code_extensions); do \
 		codium --install-extension $$code_ext 2> /dev/null; \
 	done
-	
-install-lact:								# Install LACT AMD GPU Tool.
-	@curl -fsSL https://api.github.com/repos/ilya-zlobintsev/LACT/releases/latest \
-	| grep "browser_download_url.*fedora-40.rpm" \
-	| cut -d : -f 2,3 \
-	| tail -1 \
-	| tr -d \" \
-	| xargs wget -q -P /tmp/ \
-	&& sudo dnf install -y /tmp/*fedora-40.rpm
-	
+
 install-nvm:								# Install Node Version Manager.
 	@curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/refs/heads/master/install.sh | bash
 	@nvm install "$(nvm ls-remote | grep "Latest LTS" | sed -E 's/.*v([0-9]+\.[0-9]+\.[0-9]+).*/v\1/' | tail -1)"
 
 # # ------------------------------------------------------------------------------------------------------------- #
 # # -------------------------------------------------- POST-INSTALL --------------------------------------------- #
+.ONESHELL:
+install-ms-fonts:							# Install Microsoft Fonts.
+	@sudo tee -a /tmp/msfonts.sh << 'EOF'
+	#!/usr/bin/env bash
+		(
+		set -euo pipefail
+		shopt -s nullglob
+
+		workdir=$(mktemp -d)
+		trap 'rm -rf -- "$workdir"' EXIT
+		fontdir="$HOME/.local/share/fonts/microsoft-core"
+		if [ -e "$fontdir" ] || [ -L "$fontdir" ]; then
+			printf 'Keep the existing path; back it up before reinstalling: %s\n' "$fontdir"
+			exit 1
+		fi
+		cd "$workdir"
+
+		cat > corefonts.sha256 <<'EOF'
+	0524fe42951adc3a7eb870e32f0920313c71f170c859b5f770d82b4ee111e970  andale32.exe
+	85297a4d146e9c87ac6f74822734bdee5f4b2a722d7eaa584b7f2cbf76f478f6  arial32.exe
+	a425f0ffb6a1a5ede5b979ed6177f4f4f4fdef6ae7c302a7b7720ef332fec0a8  arialb32.exe
+	9c6df3feefde26d4e41d4a4fe5db2a89f9123a772594d7f59afd062625cd204e  comic32.exe
+	bb511d861655dde879ae552eb86b134d6fae67cb58502e6ff73ec5d9151f3384  courie32.exe
+	2c2c7dcda6606ea5cf08918fb7cd3f3359e9e84338dc690013f20cd42e930301  georgi32.exe
+	6061ef3b7401d9642f5dfdb5f2b376aa14663f6275e60a51207ad4facf2fccfb  impact32.exe
+	db56595ec6ef5d3de5c24994f001f03b2a13e37cee27bc25c58f6f43e8f807ab  times32.exe
+	5a690d9bb8510be1b8b4fe49f1f2319651fe51bbe54775ddddd8ef0bd07fdac9  trebuc32.exe
+	c1cb61255e363166794e47664e2f21af8e3a26cb6346eb8d2ae2fa85dd5aad96  verdan32.exe
+	64595b5abc1080fba8610c5c34fab5863408e806aafe84653ca8575bed17d75a  webdin32.exe
+	EOF
+		cabinets=(andale32.exe arial32.exe arialb32.exe comic32.exe courie32.exe
+				georgi32.exe impact32.exe times32.exe trebuc32.exe verdan32.exe webdin32.exe)
+		for cabinet in "${cabinets[@]}"; do
+			curl -fL -o "$cabinet" "https://downloads.sourceforge.net/project/corefonts/the%20fonts/final/$cabinet"
+		done
+		sha256sum -c corefonts.sha256
+
+		extractdir="$workdir/fonts"
+		mkdir -m 0755 -- "$extractdir"
+		for cabinet in "${cabinets[@]}"; do
+			cabdir="$workdir/${cabinet%.exe}"
+			mkdir -- "$cabdir"
+			cabextract -q -L -d "$cabdir" "$cabinet"
+			find "$cabdir" -type f -iname '*.ttf' -exec install -m 0644 -t "$extractdir" -- {} +
+		done
+		fonts=("$extractdir"/*.ttf)
+		if [ "${#fonts[@]}" -ne 30 ]; then
+			printf 'Expected 30 classic Core fonts; found %s\n' "${#fonts[@]}"
+			exit 1
+		fi
+		for fontfile in "${fonts[@]}"; do
+			fc-scan "$fontfile" >/dev/null
+		done
+
+		mkdir -p -- "${fontdir%/*}"
+		mkdir -m 0755 -- "$fontdir"
+		install -m 0644 -- "${fonts[@]}" "$fontdir"/
+		fc-cache -f "$fontdir"
+	)
+	EOF
+	@chmod +x /tmp/msfonts.sh
+	@sudo bash /tmp/msfonts.sh
+
 ## wiki.archlinux.org/title/improving_performance#Changing_I/O_scheduler
 .ONESHELL:
 apply-performance:							# Apply performance disk improvements.
@@ -326,9 +403,9 @@ apply-qemu-settings:						# Apply QEMU Settings.
 	@sudo systemctl enable libvirtd
 
 apply-podman-settings:						# Disabling possibility of selecting other repositories for downloading container images.
-	@sudo sed -i '/unqualified-search-registries/s/^/#/' /etc/containers/registries.conf
-	@echo -e "unqualified-search-registries = ['docker.io']" | sudo tee -a /etc/containers/registries.conf
-	@sudo sed -i '/^[[:space:]]*#/! s/^/# /' /etc/containers/registries.conf.d/000-shortnames.conf
+	@sudo tee /etc/containers/registries.conf.d/50-search.conf << 'EOF'
+	unqualified-search-registries = ["docker.io", "dhi.io"]
+	EOF
 
 
 apply-ansible-settings:						# Apply better output config
@@ -491,17 +568,19 @@ apply-icon-theme-settings:					# Installation of icons, themes, font and basic s
 
 finish-clenaning:							# Finishing and cleaning.
 	@sudo dnf autoremove -y
+	@sudo systemctl enable --now lactd
 	@sudo rm $(directory_downloads)/ -rf
 	@sudo systemctl daemon-reload
 
 apply-requirements:							# Apply requirements section in the system if the distro is correct.
-	@if [ $(FEDORA_RELEASE) = 44 ] || [ $(FEDORA_RELEASE) = 43 ]; then \
+	@if [ $(FEDORA_RELEASE) = 45 ]; then \
 		echo ""; \
 		echo -e "\e[32;1mCorrect distro. Continuing with the script...\e[m"; \
 		echo ""; \
 		$(MAKE) dnf-tweaks; \
 		$(MAKE) app-remover; \
 		$(MAKE) add-rpm-fusion; \
+		$(MAKE) add-nautilus-open-any-terminal; \
 		$(MAKE) add-vscodium-repo; \
 		$(MAKE) add-heroic-repo; \
 		$(MAKE) add-flathub; \
@@ -512,7 +591,7 @@ apply-requirements:							# Apply requirements section in the system if the dist
 	fi
 	
 apply-execution:							# Apply execution section in the system if the distro is correct.
-	@if [ $(FEDORA_RELEASE) = 44 ] || [ $(FEDORA_RELEASE) = 43 ]; then \
+	@if [ $(FEDORA_RELEASE) = 45 ]; then \
 		echo ""; \
 		echo -e "\e[32;1mCorrect distro. Continuing with the script...\e[m"; \
 		echo ""; \
@@ -522,7 +601,7 @@ apply-execution:							# Apply execution section in the system if the distro is 
 		$(MAKE) install-qemu; \
 		$(MAKE) install-flatpaks; \
 		$(MAKE) install-codium-ex; \
-		$(MAKE) install-lact; \
+		$(MAKE) install-lact-repo; \
 		$(MAKE) install-nvm; \
 	else \
 		echo -e "\e[31;1mDistro not approved for use with this script.\e[m"; \
@@ -530,10 +609,11 @@ apply-execution:							# Apply execution section in the system if the distro is 
 	fi
 	
 apply-post-install:							# Apply post-install section in the system if the distro is correct.
-	@if [ $(FEDORA_RELEASE) = 44 ] || [ $(FEDORA_RELEASE) = 43 ]; then \
+	@if [ $(FEDORA_RELEASE) = 45 ]; then \
 		echo ""; \
 		echo -e "\e[32;1mCorrect distro. Continuing with the script...\e[m"; \
 		echo ""; \
+		$(MAKE) install-ms-fonts; \
 		$(MAKE) apply-performance; \
 		$(MAKE) apply-font-fix; \
 		$(MAKE) apply-settings-swap; \
@@ -552,13 +632,14 @@ apply-post-install:							# Apply post-install section in the system if the dist
 	fi
 	
 apply-all:									# Apply all sections in the system if the distro is correct.
-	@if [ $(FEDORA_RELEASE) = 44 ] || [ $(FEDORA_RELEASE) = 43 ]; then \
+	@if [ $(FEDORA_RELEASE) = 45 ]; then \
 		echo ""; \
 		echo -e "\e[32;1mCorrect distro. Continuing with the script...\e[m"; \
 		echo ""; \
 		$(MAKE) dnf-tweaks; \
 		$(MAKE) app-remover; \
 		$(MAKE) add-rpm-fusion; \
+		$(MAKE) add-nautilus-open-any-terminal; \
 		$(MAKE) add-vscodium-repo; \
 		$(MAKE) add-heroic-repo; \
 		$(MAKE) add-flathub; \
@@ -569,8 +650,9 @@ apply-all:									# Apply all sections in the system if the distro is correct.
 		$(MAKE) install-qemu; \
 		$(MAKE) install-flatpaks; \
 		$(MAKE) install-codium-ex; \
-		$(MAKE) install-lact; \
+		$(MAKE) install-lact-repo; \
 		$(MAKE) install-nvm; \
+		$(MAKE) install-ms-fonts; \
 		$(MAKE) apply-performance; \
 		$(MAKE) apply-font-fix; \
 		$(MAKE) apply-settings-swap; \
